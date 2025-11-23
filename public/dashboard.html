@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - API Key Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <!-- Header -->
+    <div class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex justify-between items-center">
+                <h1 class="text-2xl font-bold text-indigo-600 flex items-center gap-2">
+                    <i class="fas fa-users-cog"></i>
+                    Admin Dashboard
+                </h1>
+                <div class="flex gap-2">
+                    <a href="index.html" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300">
+                        <i class="fas fa-home mr-2"></i>Home
+                    </a>
+                    <button onclick="logout()" class="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Statistics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">Total Users</p>
+                        <p id="totalUsers" class="text-3xl font-bold text-indigo-600">0</p>
+                    </div>
+                    <i class="fas fa-users text-4xl text-indigo-200"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">Total API Keys</p>
+                        <p id="totalApiKeys" class="text-3xl font-bold text-green-600">0</p>
+                    </div>
+                    <i class="fas fa-key text-4xl text-green-200"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm">Active Keys</p>
+                        <p id="activeApiKeys" class="text-3xl font-bold text-blue-600">0</p>
+                    </div>
+                    <i class="fas fa-check-circle text-4xl text-blue-200"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Keys Table -->
+        <div class="bg-white rounded-xl shadow-lg p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">API Keys Management</h2>
+                <button onclick="refreshData()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+                    <i class="fas fa-sync-alt mr-2"></i>Refresh
+                </button>
+            </div>
+
+            <div id="loadingSpinner" class="text-center py-12">
+                <i class="fas fa-spinner fa-spin text-4xl text-indigo-600"></i>
+                <p class="text-gray-600 mt-4">Loading data...</p>
+            </div>
+
+            <div id="tableContainer" class="hidden overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">ID</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">User</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Email</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">API Key</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Status</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Tanggal Dibuat</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Berlaku Hingga</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-gray-200">
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="emptyState" class="hidden text-center py-12 text-gray-500">
+                <i class="fas fa-database text-6xl mb-4 opacity-50"></i>
+                <p>Belum ada API Key yang terdaftar</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+        let adminToken = localStorage.getItem('adminToken');
+
+        // Check authentication
+        if (!adminToken) {
+            window.location.href = 'login.html';
+        }
+
+        // Logout function
+        function logout() {
+            localStorage.removeItem('adminToken');
+            window.location.href = 'login.html';
+        }
+
+        // Format date
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('id-ID', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        }
+
+        // Load dashboard data
+        async function loadDashboardData() {
+            try {
+                // Load statistics
+                const statsResponse = await fetch(`${API_URL}/admin/stats`, {
+                    headers: {
+                        'Authorization': `Bearer ${adminToken}`
+                    }
+                });
+
+                if (statsResponse.status === 401) {
+                    logout();
+                    return;
+                }
+
+                const statsData = await statsResponse.json();
+                
+                if (statsData.success) {
+                    document.getElementById('totalUsers').textContent = statsData.data.totalUsers;
+                    document.getElementById('totalApiKeys').textContent = statsData.data.totalApiKeys;
+                    document.getElementById('activeApiKeys').textContent = statsData.data.activeApiKeys;
+                }
+
+                // Load API keys
+                const keysResponse = await fetch(`${API_URL}/admin/apikeys`, {
+                    headers: {
+                        'Authorization': `Bearer ${adminToken}`
+                    }
+                });
+
+                const keysData = await keysResponse.json();
+                
+                document.getElementById('loadingSpinner').classList.add('hidden');
+                
+                if (keysData.success && keysData.data.length > 0) {
+                    document.getElementById('tableContainer').classList.remove('hidden');
+                    displayApiKeys(keysData.data);
+                } else {
+                    document.getElementById('emptyState').classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Terjadi kesalahan saat memuat data');
+            }
+        }
+
+        // Display API keys in table
+        function displayApiKeys(apiKeys) {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+
+            apiKeys.forEach(key => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+                
+                const statusBadge = key.isActive 
+                    ? '<span class="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">Active</span>'
+                    : '<span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">Inactive</span>';
+
+                row.innerHTML = `
+                    <td class="px-4 py-3 text-sm text-gray-900">#${key.id}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900 font-medium">
+                        ${key.user.firstName} ${key.user.lastName}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600">${key.user.email}</td>
+                    <td class="px-4 py-3">
+                        <code class="text-xs bg-gray-100 px-2 py-1 rounded block truncate max-w-xs" title="${key.apiKey}">
+                            ${key.apiKey.substring(0, 40)}...
+                        </code>
+                    </td>
+                    <td class="px-4 py-3">${statusBadge}</td>
+                    <td class="px-4 py-3 text-sm text-gray-600">
+                        <i class="fas fa-calendar-plus mr-1"></i>
+                        ${formatDate(key.createdAt)}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-600">
+                        <i class="fas fa-calendar-check mr-1"></i>
+                        ${formatDate(key.expiresAt)}
+                    </td>
+                    <td class="px-4 py-3">
+                        <button onclick="deleteApiKey(${key.id})" 
+                            class="text-red-600 hover:text-red-700"
+                            title="Delete">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Delete API key
+        async function deleteApiKey(id) {
+            if (!confirm('Apakah Anda yakin ingin menghapus API Key ini?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/admin/apikeys/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${adminToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('API Key berhasil dihapus');
+                    refreshData();
+                } else {
+                    alert('Gagal menghapus API Key');
+                }
+            } catch (error) {
+                console.error('Error deleting API key:', error);
+                alert('Terjadi kesalahan saat menghapus API Key');
+            }
+        }
+
+        // Refresh data
+        function refreshData() {
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            document.getElementById('tableContainer').classList.add('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+            loadDashboardData();
+        }
+
+        // Initial load
+        loadDashboardData();
+    </script>
+</body>
+</html>
