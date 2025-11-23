@@ -1,5 +1,10 @@
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { User, ApiKey } = require('../models');
+
+// Generate random API Key 32 characters
+const generateRandomApiKey = () => {
+  return crypto.randomBytes(16).toString('hex'); // 32 karakter hex
+};
 
 // Generate API Key
 exports.generateApiKey = async (req, res) => {
@@ -24,18 +29,8 @@ exports.generateApiKey = async (req, res) => {
       await user.update({ firstName, lastName });
     }
 
-    // Generate JWT token sebagai API Key
-    const payload = {
-      userId: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      createdAt: new Date().toISOString()
-    };
-
-    const apiKey = jwt.sign(payload, process.env.JWT_SECRET, { 
-      expiresIn: '365d' 
-    });
+    // Generate random API Key (32 karakter)
+    const apiKey = generateRandomApiKey();
 
     // Return API key (belum disimpan ke database)
     res.status(200).json({

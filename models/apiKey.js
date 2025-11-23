@@ -17,7 +17,7 @@ const ApiKey = sequelize.define('ApiKey', {
     }
   },
   apiKey: {
-    type: DataTypes.STRING(500),
+    type: DataTypes.STRING(64),
     allowNull: false,
     unique: true,
     field: 'api_key'
